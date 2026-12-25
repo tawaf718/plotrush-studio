@@ -4,6 +4,10 @@
 </style>
 <header>PLOTRUSH / STUDIO <span id="total"></span></header>
 <input id="title" aria-label="Film title" value="The train that stopped for a kite">
+<div style="display:flex;gap:18px;align-items:center;margin-bottom:16px">
+<canvas id="film" width="360" height="640" style="width:54%;max-width:260px;border-radius:15px"></canvas>
+<div style="flex:1;min-width:0"><strong>2D animatic</strong><p><button id="play">Play</button></p><input aria-label="Preview time" type="range" step="0.01" id="seek">
+<label>Scene for selected shot<br><select style="max-width:100%;font-size:16px;margin-top:8px" id="scene"></select></label></div></div>
 <nav id="tabs"></nav><section><strong id="range"></strong> <label>Shot length in seconds<input type="number" id="seconds" min="1" max="60"></label>
 <div id="fields"></div></section>
 <nav><button id="add">+ Shot</button><button id="remove">Delete shot</button><button id="save" class="save">Export shot list</button><button id="sub">Captions .srt</button></nav>
@@ -21,7 +25,7 @@ let i=0;
 labels.forEach((s,k)=>{let l=document.createElement('label'),a=document.createElement('textarea');l.textContent=s;a.rows=3;a.id='f'+k;a.oninput=()=>shots[i][k+1]=a.value;l.append(a);el('fields').append(l)});
 function start(n){return shots.slice(0,n).reduce((a,b)=>a+b[0],0)}
 function update(){el('total').textContent=shots.length+' SHOTS / '+start(shots.length)+'s';el('range').textContent='Shot '+(i+1)+'   ·   '+start(i)+'–'+start(i+1)+'s'}
-function show(n){i=n;el('tabs').replaceChildren();shots.forEach((_,j)=>{let b=document.createElement('button');b.textContent=String(j+1).padStart(2,'0');b.className=j===i?'active':'';b.onclick=()=>show(j);el('tabs').append(b)});labels.forEach((_,k)=>el('f'+k).value=shots[i][k+1]);el('seconds').value=shots[i][0];update()}
+function show(n){i=n;el('tabs').replaceChildren();shots.forEach((_,j)=>{let b=document.createElement('button');b.textContent=String(j+1).padStart(2,'0');b.className=j===i?'active':'';b.onclick=()=>show(j);el('tabs').append(b)});labels.forEach((_,k)=>el('f'+k).value=shots[i][k+1]);el('seconds').value=shots[i][0];update();cue()}
 el('seconds').onchange=e=>{shots[i][0]=Math.max(1,Math.min(60,Math.round(+e.target.value)||1));show(i)};
 el('add').onclick=()=>{shots.splice(i+1,0,[5,'','','','']);show(i+1)};
 el('remove').onclick=()=>{if(shots.length>1&&confirm('Delete this shot?')){shots.splice(i,1);show(Math.min(i,shots.length-1))}};
@@ -29,5 +33,77 @@ function download(ext,s){let a=document.createElement('a');a.href=URL.createObje
 function time(s){return [Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(x=>String(x).padStart(2,'0')).join(':')+',000'}
 el('sub').onclick=()=>{let count=0;download('srt',shots.map((s,n)=>s[1].trim()?[++count,time(start(n))+' --> '+time(start(n+1)),s[1].trim().replace(/\n+/g,' ')].join('\n'):'').filter(Boolean).join('\n\n')+'\n')};
 el('save').onclick=()=>download('txt',el('title').value+' | 9:16\n\n'+shots.map((s,n)=>[start(n)+'–'+start(n+1)+'s',...labels.map((l,k)=>l+': '+s[k+1])].join('\n')).join('\n\n'));
+const canvas=el('film'),ctx=canvas.getContext('2d'),seek=el('seek'),play=el('play');
+const scenes=['Kite dive','Release','Warning','Braking','Bridge reveal','Farewell'];
+shots.forEach((s,n)=>s.scene=n);
+let at=0, frame=0;
+function draw(t){
+  at=Math.min(t,start(shots.length));seek.max=start(shots.length);seek.value=at;
+  let n=0;while(n<shots.length-1&&start(n+1)<=at)n++;
+  const s=shots[n],p=(at-start(n))/s[0],k=s.scene||0,c=ctx;
+  const box=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h)};
+  function path(color,...v){c.beginPath();for(let j=0;j<v.length;j+=2)c.lineTo(v[j],v[j+1]);c.fillStyle=color;c.fill()}
+  function line(color,w,...v){c.strokeStyle=color;c.lineWidth=w;c.beginPath();for(let j=0;j<v.length;j+=2)c.lineTo(v[j],v[j+1]);c.stroke()}
+  function disc(x,y,r,color){c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,7);c.fill()}
+  let dark='#112039',gold='#ffc643',red='#e94238',sky=c.createLinearGradient(0,0,0,420);
+  sky.addColorStop(0,'#6bbdec');sky.addColorStop(1,'#ffe6b9');box(0,0,360,640,sky);
+  disc(254-14*p,125,49,'#fff6cd');
+  c.save();let zoom=k===4?1.55-.55*p:1+.11*p;
+  c.translate(180,320);c.scale(zoom,zoom);c.translate(-180,-320);
+  ['#8cb2bf','#527c94','#285568'].forEach((col,d)=>{
+    for(let m=-1;m<4;m++){let x=m*178-24*p*(d+1),y=155+d*60+36*Math.sin(m*5+d);
+      path(col,x-165,455,x,y,x+175,455);if(!d)path('#e7f4fa',x-24,y+44,x,y,x+26,y+44,x+2,y+31)}
+  });
+  box(0,418,360,222,'#217c99');
+  for(let j=0;j<38;j++)box((j*83+t*58)%420-48,431+j*6,15+j%6*6,2,'#68c2cb');
+  const edge=k===4?175:390;
+  for(let x=-10;x<edge-20;x+=93)box(x,406,28,255,'#263c50');
+  box(-10,390,edge+10,32,'#304456');box(-10,386,edge+10,5,dark);
+  if(k===4){box(300,390,70,32,'#304456');box(330,406,30,250,'#263c50');line(dark,5,175,389,201,407)}
+  let train=[-20+p*200,130+p*160,160+100*p,190+135*(1-(1-p)**3),154,306][k];
+  c.save();c.translate(train,0);
+  for(let x=-638;x<-145;x+=125){box(x,312,119,60,'#234676');for(let j=0;j<4;j++)box(x+7+j*28,321,21,23,'#ffdb86')}
+  box(-136,282,77,89,'#1267b1');box(-145,276,90,10,dark);box(-125,290,55,35,'#c5ecf7');disc(-91,311,12,dark);
+  box(-79,320,76,52,'#1e69ac');box(-36,294,21,26,dark);box(-43,290,35,9,dark);
+  box(-138,354,139,7,gold);disc(-6,336,11,'#fff2af');
+  for(let x=-475;x<0;x+=50){disc(x,370,16,dark);disc(x,370,9,'#7797a9');line('#fff',3,x,370,x+9*Math.cos(train/16),370+9*Math.sin(train/16))}
+  c.restore();
+  if(k===1||k===5){
+    path('#23453e',0,418,160,456,390,690,0,690);
+    let y=327+Math.sin(p*6)*3,arm=k===1?70*p:12*Math.sin(p*12);
+    for(let a of [-1,1])line(dark,12,99,409,99+18*a,459,99+26*a,459);
+    line(dark,12,79,y+25,50,y+70);line(dark,12,115,y+23,149,y+6,174,y-33+arm);
+    path(gold,75,y,120,y,136,413,61,413);disc(96,y-36,54,gold);disc(103,y-37,44,dark);disc(104,y-37,41,'white');
+    for(let x of [107,129])disc(x,y-43,5,dark);
+    line(dark,3,110,y-19,122,y-20,128,y-23);
+  }
+  if([0,1,2,5].includes(k)){
+    c.save();c.translate(k===2?180:207+45*Math.sin(p*4),k===0?74+191*p:k===2?179:208-121*p);
+    c.rotate(.18*Math.sin(6*p));let z=k===2?1.2+.55*p:.82;c.scale(z,z);
+    line('#fff',2,0,57,20,87,-8,117,22,148);
+    path(red,0,-50,-46,-4,0,60,46,-4);path('#ff8360',0,-50,-46,-4,0,60);line('#fff9',2,-46,-4,46,-4);
+    if(k===2){box(-70,67,140,53,'#fff5ce');c.fillStyle=red;c.font='bold 42px sans-serif';c.textAlign='center';c.fillText('STOP',0,108)}
+    c.restore()
+  }
+  c.restore();
+  box(12,14,162,27,'#102035df');c.textAlign='left';c.font='bold 13px sans-serif';c.fillStyle='white';c.fillText('0'+(n+1)+'   /   '+scenes[k],22,32);
+  c.font='bold 20px sans-serif';c.textAlign='center';
+  let rows=[''];for(let word of s[1].trim().split(/\s+/)){let j=rows.length-1,v=(rows[j]+' '+word).trim();if(rows[j]&&c.measureText(v).width>300)rows.push(word);else rows[j]=v}
+  let page=Math.min(Math.floor(p*Math.ceil(rows.length/3)),Math.ceil(rows.length/3)-1);
+  rows.slice(page*3,page*3+3).forEach((v,j)=>{if(v){box(18,498+29*j,324,29,'#0d172be8');c.fillStyle='white';c.fillText(v,180,520+29*j,308)}});
+}
+function pause(){cancelAnimationFrame(frame);frame=0;play.textContent='Play'}
+function cue(){pause();el('scene').value=shots[i].scene||0;draw(start(i))}
+scenes.forEach((name,n)=>el('scene').add(new Option(name,n)));
+el('scene').onchange=e=>{shots[i].scene=+e.target.value;cue()};
+seek.oninput=()=>{pause();draw(+seek.value)};
+play.onclick=()=>{
+  if(frame)return pause();
+  if(at>=start(shots.length))at=0;
+  let origin=performance.now()-at*1000;play.textContent='Pause';
+  function tick(now){draw(Math.max(0,(now-origin)/1000));if(at>=start(shots.length))pause();else frame=requestAnimationFrame(tick)}
+  frame=requestAnimationFrame(tick)
+};
+el('f0').addEventListener('input',cue);
 show(0)
 </script></html>
