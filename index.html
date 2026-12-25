@@ -1,0 +1,33 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PlotRush Studio</title>
+<style>
+*{box-sizing:border-box}body{margin:5vh auto;padding:0 5%;max-width:950px;background:#0d111c;color:#f2f5ff;font:16px system-ui}header,nav{display:flex;gap:10px;align-items:center;flex-wrap:wrap}header{justify-content:space-between;color:#92bcff;letter-spacing:2px;font:bold 13px monospace}input,textarea,button{font:inherit;color:inherit;background:#1b2538;border:1px solid #334159;border-radius:10px;padding:11px;max-width:100%}input,textarea{width:100%}#title{font-size:clamp(24px,5vw,42px);font-weight:750;background:none;padding:15px 0;border:none}label{display:block;font-size:13px;color:#adc1e1;margin:12px 0}textarea{margin-top:6px;resize:vertical;color:white;font-size:16px;line-height:1.4}button{cursor:pointer}button.active,button:hover,.save{background:#91beff;color:#091429}section{margin:18px 0;border-top:1px solid #39455f;padding-top:12px}strong{color:#92bcff}#seconds{width:86px;margin-left:10px}footer{color:#aab8d3;font-size:13px;margin:18px 0}
+</style>
+<header>PLOTRUSH / STUDIO <span id="total"></span></header>
+<input id="title" aria-label="Film title" value="The train that stopped for a kite">
+<nav id="tabs"></nav><section><strong id="range"></strong> <label>Shot length in seconds<input type="number" id="seconds" min="1" max="60"></label>
+<div id="fields"></div></section>
+<nav><button id="add">+ Shot</button><button id="remove">Delete shot</button><button id="save" class="save">Export shot list</button><button id="sub">Captions .srt</button></nav>
+<footer>Fictional demo · 9:16 vertical · Edits last until you close or refresh this page. Export before leaving.</footer>
+<script>
+const el=id=>document.getElementById(id), labels=['Voiceover','Character action & 3D environment','Camera movement','Sound cues'];
+let shots=[
+[4,'A paper kite stopped an entire train.','A red kite dives toward the rails. A blue engine rounds a bend in a misty valley.','Follow the kite down, then whip toward the headlights.','Paper snap, wheels pounding over rail joints.'],
+[5,'A boy on the hillside had been trying to lose it.','A white stick figure in a yellow raincoat frees the string. His eyes track the kite.','Track his wrist, then pull back over his shoulder.','Wind rises. Reel spins loose.'],
+[5,'The driver saw the kite, then the message on its tail.','A strip of cloth unfurls across the windshield. It reads STOP.','Push through the cab past the driver’s cheek. Hold on the word.','Cloth slap. Cut the music.'],
+[4,'She hit the brakes just before the bend.','The driver leans into the brake lever. The train slows.','Slide from the lever to a low tracking shot beside the wheels.','Air hiss, metal squeal.'],
+[5,'Beyond it, half the bridge had washed away.','The engine rests short of a broken stone bridge above a swollen river.','Crane up past the engine to reveal the gap.','River roar fills the silence.'],
+[5,'And on the hill, the boy finally let go of his breath.','His shoulders drop. The driver waves from the cab.','Orbit around his face and follow the red kite back into the sky.','A small exhale, two whistle notes, paper flutter.']];
+let i=0;
+labels.forEach((s,k)=>{let l=document.createElement('label'),a=document.createElement('textarea');l.textContent=s;a.rows=3;a.id='f'+k;a.oninput=()=>shots[i][k+1]=a.value;l.append(a);el('fields').append(l)});
+function start(n){return shots.slice(0,n).reduce((a,b)=>a+b[0],0)}
+function update(){el('total').textContent=shots.length+' SHOTS / '+start(shots.length)+'s';el('range').textContent='Shot '+(i+1)+'   ·   '+start(i)+'–'+start(i+1)+'s'}
+function show(n){i=n;el('tabs').replaceChildren();shots.forEach((_,j)=>{let b=document.createElement('button');b.textContent=String(j+1).padStart(2,'0');b.className=j===i?'active':'';b.onclick=()=>show(j);el('tabs').append(b)});labels.forEach((_,k)=>el('f'+k).value=shots[i][k+1]);el('seconds').value=shots[i][0];update()}
+el('seconds').onchange=e=>{shots[i][0]=Math.max(1,Math.min(60,Math.round(+e.target.value)||1));show(i)};
+el('add').onclick=()=>{shots.splice(i+1,0,[5,'','','','']);show(i+1)};
+el('remove').onclick=()=>{if(shots.length>1&&confirm('Delete this shot?')){shots.splice(i,1);show(Math.min(i,shots.length-1))}};
+function download(ext,s){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s],{type:'text/plain;charset=utf-8'}));a.download='PlotRush.'+ext;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+function time(s){return [Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(x=>String(x).padStart(2,'0')).join(':')+',000'}
+el('sub').onclick=()=>{let count=0;download('srt',shots.map((s,n)=>s[1].trim()?[++count,time(start(n))+' --> '+time(start(n+1)),s[1].trim().replace(/\n+/g,' ')].join('\n'):'').filter(Boolean).join('\n\n')+'\n')};
+el('save').onclick=()=>download('txt',el('title').value+' | 9:16\n\n'+shots.map((s,n)=>[start(n)+'–'+start(n+1)+'s',...labels.map((l,k)=>l+': '+s[k+1])].join('\n')).join('\n\n'));
+show(0)
+</script></html>
